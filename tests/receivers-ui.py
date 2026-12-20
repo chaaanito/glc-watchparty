@@ -1,0 +1,27 @@
+"""Chromium receiver UI with mocked API/HLS, actual player controls."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+root=Path(__file__).resolve().parents[1]/'public'
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage']);page=b.new_page(viewport={'width':1920,'height':1080}); errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page.set_content('<html><body><div id="app"></div><div id="toast"></div></body></html>');page.add_style_tag(content=(root/'tailwind.css').read_text()+'\n'+(root/'style.css').read_text())
+ page.evaluate('''()=>{const mem=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)}});window.calls=[];window.command=null;window.media={time:0,paused:true,ready:4};window.remoteList=[];window.item={id:'movie',kind:'movie',title:'Example',metadata:{},streams:{video:[],audio:[],subtitles:[]}};const proto=HTMLMediaElement.prototype;for(const [key,get,set] of [['currentTime',()=>media.time,x=>{media.time=x;}],['duration',()=>100],['paused',()=>media.paused],['readyState',()=>media.ready],['seekable',()=>({length:1,start:()=>0,end:()=>100})],['src',()=>'',()=>{}]])Object.defineProperty(proto,key,{configurable:true,get,set});proto.canPlayType=()=>'';proto.load=()=>{};proto.play=function(){media.paused=false;return Promise.resolve();};proto.pause=function(){media.paused=true;};window.Hls=class{static Events={LEVEL_UPDATED:'level',ERROR:'error',FRAG_LOADED:'frag'};static isSupported(){return true;}constructor(cfg){this.config=cfg;}loadSource(){}attachMedia(){}on(){}destroy(){}};window.fetch=async(u,o={})=>{const p=new URL(u).pathname.replace('/api/v1',''),body=o.body?JSON.parse(o.body):{};calls.push([p,o.method||'GET',body]);let result={};if(p==='/receivers')result=o.method==='POST'?{id:'tv'}:remoteList;else if(p==='/receivers/tv/poll')result={command};else if(p==='/media/movie')result=item;else if(p==='/library')result={items:[item],progress:[],favorites:[]};else if(p==='/play')result={url:'https://test.invalid/stream/movie/index.m3u8',lease:'movie',packageKey:'movie',duration:100,offset:0,buffered:100,complete:true};return new Response(JSON.stringify(result),{status:200});};}''')
+ source=(root/'app.js').read_text().split('\n',1)[1].rsplit('boot();',1)[0];lib=(root/'library.js').read_text().replace('export ','')
+ page.add_script_tag(content=lib+'\n'+source+'\nwindow.test={state,remoteDevices,startReceiver,stopReceiver,restoreReceiver,receiverStatus,details,navigate,setInterfaceMode,async tick(){clearTimeout(receiver.timer);await receiverTick(receiver);clearTimeout(receiver?.timer);},get receiver(){return receiver}};')
+ page.evaluate("test.state.server={origin:'https://test.invalid',serverId:'server',name:'Test',info:{remoteReceivers:true}};test.state.user={id:'a',username:'admin',role:'admin'};test.state.token='fake';test.setInterfaceMode('tv');test.navigate('Home')")
+ page.locator('#remote-devices').click();page.locator('#receiver-form input').fill('Living room TV');page.locator('#receiver-form button').click();page.wait_for_function('test.receiver?.id===\'tv\'');page.locator('#modal-close').click()
+ page.evaluate("command={id:'1',action:'play',type:'vod',mediaId:'movie',position:20};test.tick()")
+ page.wait_for_function("test.state.player?.lease==='movie'&&!test.state.player.pendingSeek");assert page.evaluate('media.time')==20
+ page.evaluate("command={id:'2',action:'pause'};test.tick()");assert page.evaluate('media.paused')
+ page.evaluate("command={id:'3',action:'seek',position:40};test.tick()");assert page.evaluate('media.time')==40
+ page.evaluate("command={id:'4',action:'resume'};test.tick()");assert not page.evaluate('media.paused')
+ page.evaluate("test.state.player.roomId='room';command={id:'5',action:'stop'};test.tick()");assert page.evaluate("test.receiver.result==='TV is in a watch party' && !!test.state.player")
+ page.evaluate("test.state.player.roomId=null;command={id:'6',action:'stop'};test.tick()");page.wait_for_function('!test.state.player');page.locator('#remote-devices').wait_for();page.evaluate('test.stopReceiver(true)');assert page.evaluate('!test.receiver')
+ # Sender: discover and send a media ID, then pause and seek without opening local player.
+ page.set_viewport_size({'width':390,'height':844});page.evaluate("test.setInterfaceMode('pc');remoteList=[{id:'target',name:'Living room TV',status:{state:'playing',title:'Example',type:'vod',position:20,duration:100},pending:false}];test.details('vod','movie')")
+ page.locator('#play-on-tv').click();page.get_by_role('button',name='Play here').click();page.wait_for_function("calls.some(c=>c[0]==='/receivers/target/command'&&c[2].action==='play'&&c[2].mediaId==='movie')")
+ page.get_by_role('button',name='Pause',exact=True).click();page.wait_for_function("calls.some(c=>c[0]==='/receivers/target/command'&&c[2].action==='pause')")
+ page.get_by_role('button',name='+10s').click();page.wait_for_function("calls.some(c=>c[0]==='/receivers/target/command'&&c[2].action==='seek'&&c[2].position===30)")
+ assert page.evaluate('!test.state.player');assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');assert not errors,errors
+ b.close();print('PASS TV receiver registration, play/pause/resume/seek/stop, room protection, disable, phone discovery and remote controls (mocked API and media).')

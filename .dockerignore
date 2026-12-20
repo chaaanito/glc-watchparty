@@ -1,0 +1,9 @@
+.env
+node_modules
+media
+data
+cache
+releases
+.git
+android/.gradle
+android/app/build

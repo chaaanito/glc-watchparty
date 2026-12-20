@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv><channel id="example.news"><display-name>Example News</display-name></channel><programme start="20261210140000 +0800" stop="20261210150000 +0800" channel="example.news"><title>Example Program</title><desc>Illustrative XMLTV entry.</desc></programme></tv>

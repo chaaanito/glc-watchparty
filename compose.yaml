@@ -1,0 +1,54 @@
+# One runtime service. Transmission is an optional child process, not a container.
+services:
+  glc-watchparty:
+    build: .
+    user: "0:0"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATA_DIR: /app/data
+      CACHE_DIR: /app/cache
+      MEDIA_MOVIES_PATH: /media/movies
+      MEDIA_TV_PATH: /media/tv
+      MEDIA_ANIME_PATH: /media/anime
+      TORRENT_RPC_URL: http://127.0.0.1:9091/transmission/rpc
+      TORRENT_REMOTE_DIR: /downloads
+      TORRENT_LOCAL_DIR: /downloads
+      TORRENT_IMPORT_MODE: ${TORRENT_IMPORT_MODE:-ro}
+      TORRENT_DOWNLOAD_DIRECT: ${TORRENT_DOWNLOAD_DIRECT:-false}
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${HOST_PORT:-3000}:3000"
+    volumes:
+      - "${MOVIES_PATH:-./media/movies}:/media/movies:ro"
+      - "${TV_PATH:-./media/tv}:/media/tv:ro"
+      - "${ANIME_PATH:-./media/anime}:/media/anime:ro"
+      # Writable alias for direct downloads or explicit imports; playback stays read-only.
+      - "${MOVIES_PATH:-./media/movies}:/app/movie-import:${TORRENT_IMPORT_MODE:-ro}"
+      - "${TV_PATH:-./media/tv}:/app/tv-import:${TORRENT_IMPORT_MODE:-ro}"
+      - "${ANIME_PATH:-./media/anime}:/app/anime-import:${TORRENT_IMPORT_MODE:-ro}"
+      - glc-data:/app/data
+      - glc-cache:/app/cache
+      - torrent-config:/config
+      - torrent-downloads:/downloads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Supervisor prepares local volumes and drops privileges for each child.
+    cap_add: [DAC_OVERRIDE, CHOWN, SETUID, SETGID, SETPCAP, KILL]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  glc-data:
+  glc-cache:
+  torrent-config:
+  torrent-downloads:

@@ -1,0 +1,3 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="example.news" tvg-name="Example News" tvg-logo="https://provider.example/logo.png" group-title="News",Example News
+https://provider.example/live/index.m3u8

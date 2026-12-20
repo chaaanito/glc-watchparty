@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.glc.watchparty'
+    compileSdk 35
+    defaultConfig { applicationId 'com.glc.watchparty'; minSdk 26; targetSdk 35; versionCode 6; versionName '0.2.24' }
+    flavorDimensions 'device'
+    productFlavors {
+        mobile { dimension 'device'; manifestPlaceholders = [launcherCategory:'android.intent.category.LAUNCHER'] }
+        tv { dimension 'device'; applicationIdSuffix '.tv'; manifestPlaceholders = [launcherCategory:'android.intent.category.LEANBACK_LAUNCHER'] }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

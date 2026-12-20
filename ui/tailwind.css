@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@theme { --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;  --color-cinema-950: #060a14; --color-cinema-900: #0b1324; --color-cinema-800: #111e34; --color-electric-400: #73b5ff; --color-electric-500: #3988ff; }
+/* Components are Tailwind utilities composed into the stable DOM hooks used by the player. */
+@layer components {
+  .glc-app { @apply min-h-screen bg-cinema-950 text-slate-100; }
+  .rail-label { @apply px-3 pt-5 pb-2 text-[10px] font-bold tracking-widest uppercase text-slate-500; }
+  .nav-icon { @apply size-5 shrink-0; }
+  .section-kicker { @apply text-xs uppercase tracking-widest font-bold text-electric-400; }
+  .section-heading { @apply text-2xl font-bold tracking-tight text-white; }
+  .download-panel { @apply rounded-2xl border border-slate-700/60 bg-cinema-900 p-5; }
+  .download-progress { @apply h-2 w-full overflow-hidden rounded-full bg-slate-700; }
+  .download-progress i { @apply block h-full rounded-full bg-electric-500 transition-all; }
+  .status-text { @apply text-xs font-semibold uppercase tracking-wide text-electric-400; }
+}
+@layer components {
+  .header { @apply flex gap-6; }
+  .nav { @apply flex gap-1; }
+  .nav button { @apply flex items-center gap-3 rounded-xl font-semibold; }
+  .main { @apply min-h-screen; }
+  .hero { @apply relative isolate flex items-end overflow-hidden rounded-3xl; }
+  .hero-content { @apply relative z-10; }
+  .cards { @apply grid gap-4; }
+  .card { @apply flex min-w-0 flex-col text-left; }
+  .poster-wrap { @apply relative w-full overflow-hidden rounded-xl; }
+  .poster { @apply w-full object-cover; }
+  .panel { @apply rounded-2xl border border-slate-700/60 p-6; }
+  .form { @apply grid gap-4; }
+  .entry { @apply flex flex-wrap items-center justify-between gap-3 rounded-xl; }
+  .setup { @apply grid min-h-screen place-items-center p-5; }
+  .player-layout { @apply grid gap-4; }
+  .video-shell { @apply overflow-hidden rounded-2xl; }
+  .metric { @apply flex flex-col gap-2; }
+}

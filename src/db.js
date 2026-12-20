@@ -1,0 +1,23 @@
+import {DatabaseSync} from 'node:sqlite';
+import {mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {migrate} from './reliability.js';
+import {randomUUID} from 'node:crypto';
+export function openDB(dir){mkdirSync(dir,{recursive:true});const db=new DatabaseSync(path.join(dir,'glc.sqlite'));db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,username TEXT UNIQUE COLLATE NOCASE NOT NULL,password TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'member',status TEXT NOT NULL DEFAULT 'pending',created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,path TEXT UNIQUE NOT NULL,kind TEXT NOT NULL,title TEXT NOT NULL,year INTEGER,series TEXT,season INTEGER,episode INTEGER,fingerprint TEXT NOT NULL,metadata TEXT NOT NULL DEFAULT '{}',manual INTEGER NOT NULL DEFAULT 0,added INTEGER NOT NULL,available INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS anime_matches(group_key TEXT PRIMARY KEY,data TEXT NOT NULL DEFAULT '{}',anilist_id INTEGER);
+CREATE TABLE IF NOT EXISTS media_exclusions(media_id TEXT PRIMARY KEY REFERENCES media(id),removed INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS media_kind ON media(kind,available,title);
+CREATE TABLE IF NOT EXISTS progress(user_id TEXT REFERENCES users(id),media_id TEXT REFERENCES media(id),position REAL NOT NULL,duration REAL NOT NULL,updated INTEGER NOT NULL,PRIMARY KEY(user_id,media_id));
+CREATE TABLE IF NOT EXISTS favorites(user_id TEXT REFERENCES users(id),media_id TEXT REFERENCES media(id),PRIMARY KEY(user_id,media_id));
+CREATE TABLE IF NOT EXISTS channels(id TEXT PRIMARY KEY,name TEXT NOT NULL,url TEXT NOT NULL,logo TEXT NOT NULL DEFAULT '',category TEXT NOT NULL DEFAULT 'Live TV',description TEXT NOT NULL DEFAULT '',epg_id TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS epg(channel TEXT NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',image TEXT NOT NULL DEFAULT '',PRIMARY KEY(channel,start));
+CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT NOT NULL,owner TEXT REFERENCES users(id),visibility TEXT NOT NULL,invite TEXT UNIQUE NOT NULL,media_type TEXT NOT NULL,media_id TEXT NOT NULL,position REAL NOT NULL DEFAULT 0,playing INTEGER NOT NULL DEFAULT 0,anchor INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS room_members(room_id TEXT REFERENCES rooms(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id),role TEXT NOT NULL DEFAULT 'member',joined INTEGER NOT NULL,PRIMARY KEY(room_id,user_id));
+CREATE TABLE IF NOT EXISTS room_display_names(room_id TEXT NOT NULL,user_id TEXT NOT NULL,display_name TEXT NOT NULL,PRIMARY KEY(room_id,user_id),FOREIGN KEY(room_id,user_id) REFERENCES room_members(room_id,user_id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS room_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,room_id TEXT REFERENCES rooms(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id),body TEXT NOT NULL,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS room_bans(room_id TEXT REFERENCES rooms(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id),PRIMARY KEY(room_id,user_id));
+`);migrate(db);for(const [name,def] of [['protocol',"TEXT NOT NULL DEFAULT 'auto'"],['playback_method',"TEXT NOT NULL DEFAULT 'auto'"],['upstream_headers',"TEXT NOT NULL DEFAULT '{}'"]])if(!db.prepare("PRAGMA table_info(channels)").all().some(c=>c.name===name))db.exec(`ALTER TABLE channels ADD COLUMN ${name} ${def}`);if(!db.prepare("PRAGMA table_info(room_messages)").all().some(c=>c.name==='display_name'))db.exec("ALTER TABLE room_messages ADD COLUMN display_name TEXT");db.prepare('INSERT OR IGNORE INTO settings VALUES (?,?)').run('server_id',randomUUID());return db;}

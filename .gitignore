@@ -1,0 +1,9 @@
+.env
+node_modules/
+data/
+cache/
+media/
+releases/
+android/.gradle/
+android/**/build/
+*.jks

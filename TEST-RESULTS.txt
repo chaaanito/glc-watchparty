@@ -1,0 +1,10 @@
+Watch Party v0.3.0 — streaming engine preview / 480p
+
+Backend: node --test --test-concurrency=2 tests/*.test.js
+67 tests: 66 passed, 0 failed, 1 skipped (actual ws upgrade; npm registry DNS unavailable).
+Full run passed after optional TS/fMP4 and 480p changes. Targeted stream-engine and live-transcoding tests were rerun after additional assertions; both passed, with the same ws-dependent skip.
+Real FFmpeg: 480p 854x480 H.264/AAC TS and independent fMP4 VOD, initialization/fragment sharing, complete playlist decode, fMP4 live HLS, HTTP admin toggle/lease delivery/revocation. Existing HLS/DASH/360p, rooms, auth, file manager and torrent regression included.
+Transport: simulated socket connected to real local HTTP fixture; binary transfer byte equality, ranges, JSON headers, upload, SSE payload cancellation, reconnect, path/header/scope validation, Shaka custom scheme adapter mocked. Actual ws library handshake not tested (conditional test included).
+Chromium: 7 targeted suites passed: data-saver-ui.py (includes 480p), admin-settings-ui.py, episodes-ui.py, player-lock-ui.py, subtitles-ui.py, remember-session-ui.py, shaka-ui.py. Media engines/API mocked except real WebVTT in subtitle suite; Shaka lifecycle and strict URI were simulated.
+JavaScript syntax checks passed. Docker Compose and .env.example byte-identical to v0.2.38.
+Limitations: npm registry DNS EAI_AGAIN prevented installing shaka-player/ws. Neither actual Shaka rendering nor full WebSocket upgrade tested. Docker/Android builds and physical devices not verified. No full CMAF conformance or DASH VOD manifest claim. Compatibility defaults remain legacy/HTTPS/TS; Shaka and WebSocket opt-in.
